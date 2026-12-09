@@ -1310,27 +1310,49 @@ function hallShow(b, title, board){
 function hallHide(){ HALL.on=false; cancelAnimationFrame(HALL.raf); const w=document.getElementById('dlg-scene'); if(w) w.style.display='none'; }
 function hallSay(t, secs){ HALL.say=t; HALL.sayUntil=performance.now()+(secs||3.2)*1000; }
 function hallReact(kind, secs){ HALL.react=kind; HALL.reactUntil=performance.now()+(secs||2.4)*1000; }
-function hallMini(g, x, y, o){   /* y=어깨선 기준 상반신 */
-  const s=o.s||1; g.save(); g.translate(x,y); g.scale(s,s);
-  g.fillStyle=o.color; roundR(g,-10,-2,20,22,6); g.fill();
-  if(o.prof){ g.fillStyle='#f2f4f8'; roundR(g,-10,-2,20,22,6); g.fill(); g.fillStyle=o.color; g.beginPath(); g.moveTo(-4,-2); g.lineTo(4,-2); g.lineTo(1.6,20); g.lineTo(-1.6,20); g.closePath(); g.fill();
-    g.fillStyle='#d4af52'; g.fillRect(-1.2,0,2.4,8); g.strokeStyle='#5d6675'; g.lineWidth=1.5; g.beginPath(); g.moveTo(-6,-1); g.quadraticCurveTo(-8,8,-4,11); g.stroke(); g.fillStyle='#9aa4b3'; g.beginPath(); g.arc(-4,11.5,2,0,Math.PI*2); g.fill(); }
-  if(o.me){ g.strokeStyle='#f0d488'; g.lineWidth=1.8; roundR(g,-10,-2,20,22,6); g.stroke(); }
-  if(o.hand){ g.strokeStyle=o.prof?'#f2f4f8':o.color; g.lineWidth=4.5; g.beginPath(); g.moveTo(o.handSide*8,0); g.lineTo(o.handSide*(12+o.handX),-16+o.handY); g.stroke();
-    g.fillStyle=o.skin||'#f0c9a8'; g.beginPath(); g.arc(o.handSide*(12+o.handX),-17+o.handY,3,0,Math.PI*2); g.fill(); }
-  g.fillStyle=o.skin||'#f0c9a8'; g.beginPath(); g.arc(0,-11,9,0,Math.PI*2); g.fill();
-  g.fillStyle=o.hair;
-  if(o.back){ g.beginPath(); g.arc(0,-12,9.4,0,Math.PI*2); g.fill();
-    var hs=o.look&&o.look.hair;
-    if(hs==='long'){ roundR(g,-9,-12,18,16,5); g.fill(); }
-    else if(hs==='pony'){ g.beginPath(); g.ellipse(0,-1,3,7,0,0,Math.PI*2); g.fill(); }
-    else if(hs==='bun'){ g.beginPath(); g.arc(0,-21,4.2,0,Math.PI*2); g.fill(); }
-    else if(hs==='curly'){ for(var q=0;q<5;q++){ g.beginPath(); g.arc(-7+q*3.5,-19+Math.abs(q-2),3,0,Math.PI*2); g.fill(); } }
-    if(o.look&&o.look.bag&&!o.me){ g.fillStyle=o.look.bagC; roundR(g,-7,3,14,12,4); g.fill(); } }
-  else { g.beginPath(); g.arc(0,-14,9.2,Math.PI,Math.PI*2); g.fill(); g.fillRect(-9.2,-14,18.4,3.5);
-    g.fillStyle='#20242c'; g.fillRect(-4,-11,2,2.2); g.fillRect(2,-11,2,2.2);
-    g.strokeStyle='#a0524a'; g.lineWidth=1.1; g.beginPath(); g.arc(0,-7,2.6,.2,Math.PI-.2); g.stroke(); }
+function hallMini(g, x, y, o){   /* y=어깨선 기준 상반신 — 2026-12-09 캠퍼스 캐릭터(꾸밈 1안)와 같은 그림체: 외곽선·명암·머리 모양·안경·표정 */
+  var s=o.s||1, keep=NG, now=performance.now();
+  var c={ name:o.name||'', role:o.prof?'prof':'student', color:o.color, hair:o.hair, skin:o.skin||'#f0c9a8', isPlayer:!!o.me, moving:false, bubble:o.talk?'…':null, thought:null };
+  var L=o.look||charLook(c);
+  NG=g; g.save();                                   /* 캠퍼스 머리·얼굴 그리기(nc…)를 강의실 캔버스에 잠깐 씀 */
+  try{
+    g.translate(x,y); g.scale(s,s); g.lineJoin='round'; g.lineCap='round';
+    if(o.prof){                                     /* 교수: 앞모습(교탁이 아래를 가림) */
+      if(L.hair==='long'||L.hair==='pony'){ g.save(); g.translate(0,-11); g.scale(1.125,1.125); ncHairBehind(c,L,0,0); g.restore(); }
+      hallTorso(g,c,L,true);
+      if(o.hand) hallArm(g,c,o);
+      g.save(); g.translate(0,-11); g.scale(1.125,1.125); ncHead(c,0,0); ncHairFront(c,L,0,0); ncFace(c,L,0,0,now); g.restore();
+    } else {                                        /* 학생: 뒷모습(책상이 아래를 가림) */
+      hallTorso(g,c,L,false);
+      if(L.bag && !o.me){ roundR(g,-7,3,14,12,4); ncFS(L.bagC); roundR(g,-5,8.5,10,4.5,2); ncFS(shade(L.bagC,.18),0.8); }
+      if(o.hand) hallArm(g,c,o);
+      g.save(); g.translate(0,-11); g.scale(1.125,1.125); ncNeck(c,0,0); ncHairBackView(c,L,0,0); g.restore();
+    }
+  } finally { g.restore(); NG=keep; }
+}
+function hallTorso(g,c,L,front){                    /* 상반신 몸통: 바탕 + 오른쪽 그늘·왼쪽 위 빛 + 외곽선 */
+  var col=c.color, coat=front&&c.role==='prof', base=coat?'#f2f4f8':col;
+  roundR(g,-10,-2,20,22,6); g.fillStyle=base; g.fill();
+  g.save(); roundR(g,-10,-2,20,22,6); g.clip();
+  g.fillStyle=coat?'#d8dde7':shade(base,-.17); g.fillRect(4.5,-2,5.5,22);
+  g.fillStyle=coat?'#ffffff':shade(base,.14); g.fillRect(-9,-1,3,7);
   g.restore();
+  roundR(g,-10,-2,20,22,6); g.lineWidth=c.isPlayer?1.8:1; g.strokeStyle=c.isPlayer?'#e9c46a':NC_INK; g.stroke();
+  if(!front){ if(L.outfit==='hoodie'){ roundR(g,-6.5,-3.5,13,7.5,3.5); ncFS(shade(col,-.22),0.8); } return; }
+  if(coat){
+    g.fillStyle=col; g.beginPath(); g.moveTo(-4,-2); g.lineTo(4,-2); g.lineTo(1.8,20); g.lineTo(-1.8,20); g.closePath(); g.fill();
+    g.strokeStyle='#b9c1cf'; g.lineWidth=1; g.beginPath(); g.moveTo(-4,-2); g.lineTo(-1.8,20); g.moveTo(4,-2); g.lineTo(1.8,20); g.stroke();
+    g.strokeStyle='#5d6675'; g.lineWidth=1.4; g.beginPath(); g.moveTo(-6.5,-1); g.quadraticCurveTo(-8.5,8,-4.5,11); g.stroke();
+    g.fillStyle='#9aa4b3'; g.beginPath(); g.arc(-4.5,11.6,1.9,0,Math.PI*2); g.fill();
+    g.beginPath(); g.rect(3.6,2.2,4.6,3.1); ncFS('#ffffff',0.7); g.fillStyle='#2a3f73'; g.fillRect(4.1,3.3,3.6,0.9);
+  }
+}
+function hallArm(g,c,o){                            /* 든 팔: 외곽선 + 소매 + 손 */
+  var sx=o.handSide*8, ex=o.handSide*(12+o.handX), ey=-16+o.handY, sleeve=o.prof?'#f2f4f8':shade(c.color,-.06);
+  g.lineCap='round';
+  g.strokeStyle=NC_INK; g.lineWidth=6.2; g.beginPath(); g.moveTo(sx,0); g.lineTo(ex,ey); g.stroke();
+  g.strokeStyle=sleeve; g.lineWidth=4.4; g.beginPath(); g.moveTo(sx,0); g.lineTo(ex,ey); g.stroke();
+  g.beginPath(); g.arc(ex,ey-1,2.9,0,Math.PI*2); ncFS(c.skin,0.9);
 }
 function hallFrame(){
   if(!HALL.on) return;
@@ -1377,7 +1399,7 @@ function hallFrame(){
   const gest=Math.sin(t*2.2), happy=HALL.react==='clap'&&now<HALL.reactUntil;
   (hps.length?hps:[null]).forEach(function(p,pi){
     const px=pi?160:100, pc=p?p.color:b.color, ph=p?p.hair:'#1f1f1f', gs=pi?-gest:gest;
-    hallMini(g,px,96+(happy?Math.abs(Math.sin(t*9+pi))*-2:0),{color:pc,hair:ph,prof:true,hand:true,handSide:pi?-1:1,handX:(gs*3+6)*(pi?-1:1),handY:-gs*2-2});
+    hallMini(g,px,96+(happy?Math.abs(Math.sin(t*9+pi))*-2:0),{color:pc,hair:ph,prof:true,look:p?charLook(p):null,name:p?p.name:'교수',talk:pi===0&&!!HALL.say&&now<HALL.sayUntil,hand:true,handSide:pi?-1:1,handX:(gs*3+6)*(pi?-1:1),handY:-gs*2-2});
     g.fillStyle='#5b4029'; g.beginPath(); g.moveTo(px-20,112); g.lineTo(px+20,112); g.lineTo(px+16,150); g.lineTo(px-16,150); g.closePath(); g.fill();
     g.fillStyle='#d4af52'; g.fillRect(px-20,112,40,3); g.fillStyle='#f4ead0'; g.font='bold 8.5px "Malgun Gothic",sans-serif'; g.fillText(p?p.name:'교수',px,128);
   });
@@ -1440,8 +1462,9 @@ function shade(hex, k){   /* k<0 어둡게, k>0 밝게 */
    역할 소품(교수 클립보드·태블릿·명찰, 학생 책·노트북·학생증 줄) · 표정(말할 때 입 움직임, 생각할 때 위를 봄)
    몸 크기·기준점은 예전과 같음(머리 반지름 8) → 이름표·말풍선·부딪힘 위치 그대로.
    모양 정하기(charLook)·색 조절(shade)은 위 함수를 그대로 씀, 강의실 좌석 그림(hallMini)은 따로라 안 바뀜 ===== */
+var NG = ctx;   /* 그리는 화면: 평소엔 캠퍼스(ctx), 강의실 좌석 그림(hallMini) 동안만 강의실 캔버스 */
 var NC_INK = 'rgba(26,30,42,.85)';
-function ncFS(fill, lw) { ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = lw || 1; ctx.strokeStyle = NC_INK; ctx.stroke(); }
+function ncFS(fill, lw) { NG.fillStyle = fill; NG.fill(); NG.lineWidth = lw || 1; NG.strokeStyle = NC_INK; NG.stroke(); }
 function ncHash(s) { var h = 17; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return ((h >>> 4) & 0xffff) / 65536; }
 function ncExtra(c, L) {
   var key = c._lookKey || c.name || '';
@@ -1462,27 +1485,27 @@ function drawFigure(c, x, y) {
   var now = performance.now();
   var breath = c.moving ? 0 : Math.sin(now / 650 + L.ph) * 0.6, by = y + breath, hy = y - 16 + breath * 0.6;
   var sw = c.moving ? Math.sin(c.walk) : 0, idle = c.moving ? 0 : Math.sin(now / 900 + L.ph) * 0.4;
-  ctx.save();
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  ctx.fillStyle = 'rgba(0,0,0,.24)'; ctx.beginPath(); ctx.ellipse(c.x, c.y + 15.5, 11.5, 4.3, 0, 0, Math.PI * 2); ctx.fill();
+  NG.save();
+  NG.lineJoin = 'round'; NG.lineCap = 'round';
+  NG.fillStyle = 'rgba(0,0,0,.24)'; NG.beginPath(); NG.ellipse(c.x, c.y + 15.5, 11.5, 4.3, 0, 0, Math.PI * 2); NG.fill();
   if (ncSmall()) ncLite(c, L, x, by, hy, sw);                                            /* 전체보기·많이 줄였을 때: 간단한 그림(작아서 얼굴·소품이 안 보임, 느린 폰 대비) */
   else if (side) {
-    if (dir === 'right') { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }   /* 왼쪽 보기를 거울로 뒤집어 오른쪽 */
+    if (dir === 'right') { NG.translate(x, 0); NG.scale(-1, 1); NG.translate(-x, 0); }   /* 왼쪽 보기를 거울로 뒤집어 오른쪽 */
     ncSide(c, L, X, x, by, hy, sw, now);
   } else if (dir === 'up') ncBack(c, L, X, x, by, hy, sw);
   else ncFront(c, L, X, x, by, hy, sw, idle, now);
-  ctx.restore();
+  NG.restore();
 }
 
 /* ---------- 작게 보일 때(전체보기·줌 0.8배 미만) ---------- */
 function ncSmall() { return (typeof state !== 'undefined' && state.overview) || (window.camZoom || 1) < 0.8; }
 function ncLite(c, L, x, by, hy, sw) {
   var coat = L.outfit === 'coat', s = sw * 2.4;
-  ctx.fillStyle = L.pants; ctx.fillRect(x - 5.8, by + 3.5, 4.6, 10 + s); ctx.fillRect(x + 1.2, by + 3.5, 4.6, 10 - s);
-  drawRoundRect(x - 9, by - 8, 18, 17, 5); ncFS(coat ? '#f2f4f8' : c.color, c.isPlayer ? 1.4 : 1);
-  ctx.beginPath(); ctx.arc(x, hy, 8, 0, Math.PI * 2); ncFS(c.skin || '#f0c9a8');
-  ctx.beginPath(); if (c.dir === 'up') ctx.arc(x, hy, 8.6, 0, Math.PI * 2); else { ctx.arc(x, hy - 1.5, 8.8, Math.PI, 0); ctx.closePath(); }
-  ctx.fillStyle = c.hair; ctx.fill();
+  NG.fillStyle = L.pants; NG.fillRect(x - 5.8, by + 3.5, 4.6, 10 + s); NG.fillRect(x + 1.2, by + 3.5, 4.6, 10 - s);
+  roundR(NG, x - 9, by - 8, 18, 17, 5); ncFS(coat ? '#f2f4f8' : c.color, c.isPlayer ? 1.4 : 1);
+  NG.beginPath(); NG.arc(x, hy, 8, 0, Math.PI * 2); ncFS(c.skin || '#f0c9a8');
+  NG.beginPath(); if (c.dir === 'up') NG.arc(x, hy, 8.6, 0, Math.PI * 2); else { NG.arc(x, hy - 1.5, 8.8, Math.PI, 0); NG.closePath(); }
+  NG.fillStyle = c.hair; NG.fill();
 }
 
 /* ---------- 앞모습 ---------- */
@@ -1507,7 +1530,7 @@ function ncBack(c, L, X, x, by, hy, sw) {
   ncArm(c, L, x - 8.6, by - 5, 10 + a, -1.2, false);
   ncArm(c, L, x + 8.6, by - 5, 10 - a, 1.2, false);
   ncTorso(c, L, X, x, by, 'up');
-  if (L.bag) { drawRoundRect(x - 7, by - 5, 14, 13, 4); ncFS(L.bagC); drawRoundRect(x - 5, by + 1, 10, 5, 2); ncFS(shade(L.bagC, .18), 0.8); }
+  if (L.bag) { roundR(NG, x - 7, by - 5, 14, 13, 4); ncFS(L.bagC); roundR(NG, x - 5, by + 1, 10, 5, 2); ncFS(shade(L.bagC, .18), 0.8); }
   ncNeck(c, x, hy);
   ncHairBackView(c, L, x, hy);
 }
@@ -1515,15 +1538,15 @@ function ncBack(c, L, X, x, by, hy, sw) {
 /* ---------- 옆모습(왼쪽 보기 기준, 오른쪽은 거울) ---------- */
 function ncSide(c, L, X, x, by, hy, sw, now) {
   var ang = sw * 0.42, hold = !!X.prop;
-  if (L.hair === 'pony') { ctx.beginPath(); ctx.ellipse(x + 8.4, hy + 3.2, 2.9, 6.4, .42, 0, Math.PI * 2); ncFS(c.hair); }
+  if (L.hair === 'pony') { NG.beginPath(); NG.ellipse(x + 8.4, hy + 3.2, 2.9, 6.4, .42, 0, Math.PI * 2); ncFS(c.hair); }
   ncArm(c, L, x + 1.6, by - 5, 9.6, -sw * 3.2, false, true);           /* 먼 팔 */
   ncLegSide(L, x + 0.9, by + 3.6, -ang, true);                          /* 먼 다리 */
   ncLegSide(L, x - 0.9, by + 3.6, ang, false);
-  if (L.skirt) { ctx.beginPath(); ctx.moveTo(x - 6.2, by + 2); ctx.lineTo(x + 6.2, by + 2); ctx.lineTo(x + 7.8, by + 9.6); ctx.lineTo(x - 7.8, by + 9.6); ctx.closePath(); ncFS(shade(L.pants, .12)); }
+  if (L.skirt) { NG.beginPath(); NG.moveTo(x - 6.2, by + 2); NG.lineTo(x + 6.2, by + 2); NG.lineTo(x + 7.8, by + 9.6); NG.lineTo(x - 7.8, by + 9.6); NG.closePath(); ncFS(shade(L.pants, .12)); }
   ncTorsoSide(c, L, x, by);
-  if (L.bag) { drawRoundRect(x + 4.6, by - 6, 5.4, 12, 2.5); ncFS(L.bagC); }
+  if (L.bag) { roundR(NG, x + 4.6, by - 6, 5.4, 12, 2.5); ncFS(L.bagC); }
   var h = ncArm(c, L, x - 0.6, by - 5, hold ? 8.6 : 10, hold ? -1.2 : sw * 3.2, hold);   /* 가까운 팔 */
-  if (hold) { ctx.save(); ctx.translate(h.x, h.y + 2.4); ctx.scale(0.42, 1); ncProp(X, 0, 0); ctx.restore(); ncHand(c, h.x, h.y); }
+  if (hold) { NG.save(); NG.translate(h.x, h.y + 2.4); NG.scale(0.42, 1); ncProp(X, 0, 0); NG.restore(); ncHand(c, h.x, h.y); }
   ncHeadSide(c, L, x, hy, now);
 }
 
@@ -1531,87 +1554,87 @@ function ncSide(c, L, X, x, by, hy, sw, now) {
 function ncLegsFB(c, L, x, by, sw) {
   var l1 = 10 + sw * 2.4, l2 = 10 - sw * 2.4, pd = shade(L.pants, -.28);
   [[x - 5.8, l1, 1], [x + 1.2, l2, 0]].forEach(function (g) {
-    ctx.beginPath(); ctx.rect(g[0], by + 3.5, 4.6, g[1]); ncFS(L.pants);
-    ctx.fillStyle = pd; ctx.fillRect(g[2] ? g[0] + 3.1 : g[0] + 0.5, by + 4, 1, g[1] - 1);
+    NG.beginPath(); NG.rect(g[0], by + 3.5, 4.6, g[1]); ncFS(L.pants);
+    NG.fillStyle = pd; NG.fillRect(g[2] ? g[0] + 3.1 : g[0] + 0.5, by + 4, 1, g[1] - 1);
     ncShoe(L, g[0] - 0.6, by + 2.6 + g[1], 5.8);
   });
-  if (L.skirt) { ctx.beginPath(); ctx.moveTo(x - 9, by + 2); ctx.lineTo(x + 9, by + 2); ctx.lineTo(x + 11.5, by + 10); ctx.lineTo(x - 11.5, by + 10); ctx.closePath(); ncFS(shade(L.pants, .12)); }
+  if (L.skirt) { NG.beginPath(); NG.moveTo(x - 9, by + 2); NG.lineTo(x + 9, by + 2); NG.lineTo(x + 11.5, by + 10); NG.lineTo(x - 11.5, by + 10); NG.closePath(); ncFS(shade(L.pants, .12)); }
 }
 function ncLegSide(L, px, py, ang, far) {
-  ctx.save(); ctx.translate(px, py); ctx.rotate(ang);
-  ctx.beginPath(); ctx.rect(-2.3, 0, 4.6, 10); ncFS(far ? shade(L.pants, -.22) : L.pants);
-  drawRoundRect(-4.4, 9.3, 6.8, 3.2, 1.4); ncFS(far ? shade(L.shoe, -.22) : L.shoe);
-  ctx.restore();
+  NG.save(); NG.translate(px, py); NG.rotate(ang);
+  NG.beginPath(); NG.rect(-2.3, 0, 4.6, 10); ncFS(far ? shade(L.pants, -.22) : L.pants);
+  roundR(NG, -4.4, 9.3, 6.8, 3.2, 1.4); ncFS(far ? shade(L.shoe, -.22) : L.shoe);
+  NG.restore();
 }
 function ncShoe(L, sx, sy, w) {
-  drawRoundRect(sx, sy, w, 3.2, 1.4); ncFS(L.shoe);
-  ctx.fillStyle = L.shoe === '#f4f1e8' ? '#c9c4b6' : 'rgba(255,255,255,.55)'; ctx.fillRect(sx + 0.7, sy + 2.2, w - 1.4, 0.7);
+  roundR(NG, sx, sy, w, 3.2, 1.4); ncFS(L.shoe);
+  NG.fillStyle = L.shoe === '#f4f1e8' ? '#c9c4b6' : 'rgba(255,255,255,.55)'; NG.fillRect(sx + 0.7, sy + 2.2, w - 1.4, 0.7);
 }
 
 /* ---------- 몸통 ---------- */
 function ncTorso(c, L, X, x, by, dir) {
   var col = c.color, coat = L.outfit === 'coat', base = coat ? '#f2f4f8' : col, up = dir === 'up';
-  drawRoundRect(x - 9, by - 8, 18, 17, 5); ctx.fillStyle = base; ctx.fill();
-  ctx.save(); drawRoundRect(x - 9, by - 8, 18, 17, 5); ctx.clip();
-  ctx.fillStyle = coat ? '#d8dde7' : shade(base, -.17); ctx.fillRect(x + 4, by - 8, 5, 17);     /* 오른쪽 그늘 */
-  ctx.fillStyle = coat ? '#e4e8ef' : shade(base, -.1); ctx.fillRect(x - 9, by + 6, 18, 3);      /* 아랫단 */
-  ctx.fillStyle = coat ? '#ffffff' : shade(base, .14); ctx.fillRect(x - 8, by - 7, 3, 6);       /* 왼쪽 위 빛 */
-  ctx.restore();
-  drawRoundRect(x - 9, by - 8, 18, 17, 5); ctx.lineWidth = c.isPlayer ? 1.4 : 1; ctx.strokeStyle = c.isPlayer ? '#e9c46a' : NC_INK; ctx.stroke();
-  if (up) { if (L.outfit === 'hoodie') { drawRoundRect(x - 6, by - 9, 12, 7, 3); ncFS(shade(col, -.22), 0.8); } return; }
-  ctx.lineWidth = 1;
+  roundR(NG, x - 9, by - 8, 18, 17, 5); NG.fillStyle = base; NG.fill();
+  NG.save(); roundR(NG, x - 9, by - 8, 18, 17, 5); NG.clip();
+  NG.fillStyle = coat ? '#d8dde7' : shade(base, -.17); NG.fillRect(x + 4, by - 8, 5, 17);     /* 오른쪽 그늘 */
+  NG.fillStyle = coat ? '#e4e8ef' : shade(base, -.1); NG.fillRect(x - 9, by + 6, 18, 3);      /* 아랫단 */
+  NG.fillStyle = coat ? '#ffffff' : shade(base, .14); NG.fillRect(x - 8, by - 7, 3, 6);       /* 왼쪽 위 빛 */
+  NG.restore();
+  roundR(NG, x - 9, by - 8, 18, 17, 5); NG.lineWidth = c.isPlayer ? 1.4 : 1; NG.strokeStyle = c.isPlayer ? '#e9c46a' : NC_INK; NG.stroke();
+  if (up) { if (L.outfit === 'hoodie') { roundR(NG, x - 6, by - 9, 12, 7, 3); ncFS(shade(col, -.22), 0.8); } return; }
+  NG.lineWidth = 1;
   if (coat) {
-    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - 3.6, by - 8); ctx.lineTo(x + 3.6, by - 8); ctx.lineTo(x + 1.6, by + 8.5); ctx.lineTo(x - 1.6, by + 8.5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#b9c1cf'; ctx.beginPath(); ctx.moveTo(x - 3.6, by - 8); ctx.lineTo(x - 1.6, by + 8.5); ctx.moveTo(x + 3.6, by - 8); ctx.lineTo(x + 1.6, by + 8.5); ctx.stroke();
-    ctx.strokeStyle = '#5d6675'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x - 6, by - 7); ctx.quadraticCurveTo(x - 7.5, by + 1, x - 4, by + 3); ctx.stroke();
-    ctx.fillStyle = '#9aa4b3'; ctx.beginPath(); ctx.arc(x - 4, by + 3.6, 1.7, 0, Math.PI * 2); ctx.fill();
-    if (X.badge) { ctx.beginPath(); ctx.rect(x + 3.2, by - 4.4, 4.2, 2.8); ncFS('#ffffff', 0.7); ctx.fillStyle = '#2a3f73'; ctx.fillRect(x + 3.7, by - 3.4, 3.2, 0.8); }
+    NG.fillStyle = col; NG.beginPath(); NG.moveTo(x - 3.6, by - 8); NG.lineTo(x + 3.6, by - 8); NG.lineTo(x + 1.6, by + 8.5); NG.lineTo(x - 1.6, by + 8.5); NG.closePath(); NG.fill();
+    NG.strokeStyle = '#b9c1cf'; NG.beginPath(); NG.moveTo(x - 3.6, by - 8); NG.lineTo(x - 1.6, by + 8.5); NG.moveTo(x + 3.6, by - 8); NG.lineTo(x + 1.6, by + 8.5); NG.stroke();
+    NG.strokeStyle = '#5d6675'; NG.lineWidth = 1.3; NG.beginPath(); NG.moveTo(x - 6, by - 7); NG.quadraticCurveTo(x - 7.5, by + 1, x - 4, by + 3); NG.stroke();
+    NG.fillStyle = '#9aa4b3'; NG.beginPath(); NG.arc(x - 4, by + 3.6, 1.7, 0, Math.PI * 2); NG.fill();
+    if (X.badge) { NG.beginPath(); NG.rect(x + 3.2, by - 4.4, 4.2, 2.8); ncFS('#ffffff', 0.7); NG.fillStyle = '#2a3f73'; NG.fillRect(x + 3.7, by - 3.4, 3.2, 0.8); }
     return;
   }
   if (L.outfit === 'scrub') {
-    ctx.fillStyle = c.skin || '#f0c9a8'; ctx.beginPath(); ctx.moveTo(x - 3, by - 8); ctx.lineTo(x + 3, by - 8); ctx.lineTo(x, by - 3.5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shade(col, -.35); ctx.beginPath(); ctx.moveTo(x - 3, by - 8); ctx.lineTo(x, by - 3.5); ctx.lineTo(x + 3, by - 8); ctx.stroke();
-    ctx.strokeRect(x + 2.4, by - 0.8, 4.2, 3.8);
-    if (X.badge) { ctx.beginPath(); ctx.rect(x - 7, by - 4.2, 4, 2.7); ncFS('#ffffff', 0.7); ctx.fillStyle = shade(col, -.3); ctx.fillRect(x - 6.5, by - 3.3, 3, 0.7); }
+    NG.fillStyle = c.skin || '#f0c9a8'; NG.beginPath(); NG.moveTo(x - 3, by - 8); NG.lineTo(x + 3, by - 8); NG.lineTo(x, by - 3.5); NG.closePath(); NG.fill();
+    NG.strokeStyle = shade(col, -.35); NG.beginPath(); NG.moveTo(x - 3, by - 8); NG.lineTo(x, by - 3.5); NG.lineTo(x + 3, by - 8); NG.stroke();
+    NG.strokeRect(x + 2.4, by - 0.8, 4.2, 3.8);
+    if (X.badge) { NG.beginPath(); NG.rect(x - 7, by - 4.2, 4, 2.7); ncFS('#ffffff', 0.7); NG.fillStyle = shade(col, -.3); NG.fillRect(x - 6.5, by - 3.3, 3, 0.7); }
   } else if (L.outfit === 'hoodie') {
-    drawRoundRect(x - 6.5, by - 9.5, 13, 5, 2.5); ncFS(shade(col, -.22), 0.8);
-    ctx.strokeStyle = '#f4f1e8'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x - 1.6, by - 5); ctx.lineTo(x - 1.6, by - 1); ctx.moveTo(x + 1.6, by - 5); ctx.lineTo(x + 1.6, by - 1); ctx.stroke();
-    drawRoundRect(x - 5, by + 2, 10, 5, 2); ctx.fillStyle = shade(col, -.15); ctx.fill(); ctx.strokeStyle = shade(col, -.35); ctx.lineWidth = 0.7; ctx.stroke();
+    roundR(NG, x - 6.5, by - 9.5, 13, 5, 2.5); ncFS(shade(col, -.22), 0.8);
+    NG.strokeStyle = '#f4f1e8'; NG.lineWidth = 0.9; NG.beginPath(); NG.moveTo(x - 1.6, by - 5); NG.lineTo(x - 1.6, by - 1); NG.moveTo(x + 1.6, by - 5); NG.lineTo(x + 1.6, by - 1); NG.stroke();
+    roundR(NG, x - 5, by + 2, 10, 5, 2); NG.fillStyle = shade(col, -.15); NG.fill(); NG.strokeStyle = shade(col, -.35); NG.lineWidth = 0.7; NG.stroke();
   } else if (L.outfit === 'shirt') {
-    ctx.fillStyle = '#f4f1e8'; ctx.beginPath(); ctx.moveTo(x - 4.5, by - 8.5); ctx.lineTo(x, by - 4.5); ctx.lineTo(x + 4.5, by - 8.5); ctx.lineTo(x + 2.5, by - 8.5); ctx.lineTo(x, by - 6.5); ctx.lineTo(x - 2.5, by - 8.5); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = shade(col, -.35); ctx.lineWidth = 0.6; ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,.75)'; for (var i = 0; i < 3; i++) ctx.fillRect(x - 0.5, by - 3 + i * 3.6, 1.1, 1.1);
+    NG.fillStyle = '#f4f1e8'; NG.beginPath(); NG.moveTo(x - 4.5, by - 8.5); NG.lineTo(x, by - 4.5); NG.lineTo(x + 4.5, by - 8.5); NG.lineTo(x + 2.5, by - 8.5); NG.lineTo(x, by - 6.5); NG.lineTo(x - 2.5, by - 8.5); NG.closePath(); NG.fill();
+    NG.strokeStyle = shade(col, -.35); NG.lineWidth = 0.6; NG.stroke();
+    NG.fillStyle = 'rgba(255,255,255,.75)'; for (var i = 0; i < 3; i++) NG.fillRect(x - 0.5, by - 3 + i * 3.6, 1.1, 1.1);
   } else if (L.outfit === 'tee') {
-    ctx.fillStyle = shade(col, -.25); ctx.beginPath(); ctx.arc(x, by - 8, 3, 0, Math.PI); ctx.fill();
-    if (!X.lanyard) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('AU', x, by + 0.5); }
+    NG.fillStyle = shade(col, -.25); NG.beginPath(); NG.arc(x, by - 8, 3, 0, Math.PI); NG.fill();
+    if (!X.lanyard) { NG.fillStyle = 'rgba(255,255,255,.85)'; NG.font = 'bold 5px sans-serif'; NG.textAlign = 'center'; NG.textBaseline = 'middle'; NG.fillText('AU', x, by + 0.5); }
   } else if (L.outfit === 'cardigan') {
-    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(x - 2.2, by - 8, 4.4, 16.5);
-    ctx.strokeStyle = shade(col, -.35); ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(x - 2.2, by - 8); ctx.lineTo(x - 2.2, by + 8.5); ctx.moveTo(x + 2.2, by - 8); ctx.lineTo(x + 2.2, by + 8.5); ctx.stroke();
-    ctx.fillStyle = shade(col, -.3); for (var j = 0; j < 3; j++) ctx.fillRect(x - 3.6, by - 2 + j * 3.4, 0.9, 0.9);
+    NG.fillStyle = '#f4f1e8'; NG.fillRect(x - 2.2, by - 8, 4.4, 16.5);
+    NG.strokeStyle = shade(col, -.35); NG.lineWidth = 0.8; NG.beginPath(); NG.moveTo(x - 2.2, by - 8); NG.lineTo(x - 2.2, by + 8.5); NG.moveTo(x + 2.2, by - 8); NG.lineTo(x + 2.2, by + 8.5); NG.stroke();
+    NG.fillStyle = shade(col, -.3); for (var j = 0; j < 3; j++) NG.fillRect(x - 3.6, by - 2 + j * 3.4, 0.9, 0.9);
   }
   if (X.lanyard) {
-    ctx.strokeStyle = '#2a3f73'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x - 3.2, by - 8); ctx.lineTo(x - 0.7, by - 0.6); ctx.moveTo(x + 3.2, by - 8); ctx.lineTo(x + 0.7, by - 0.6); ctx.stroke();
-    drawRoundRect(x - 2.5, by - 0.8, 5, 5.8, 0.8); ncFS('#ffffff', 0.7);
-    ctx.fillStyle = '#2a3f73'; ctx.fillRect(x - 2.1, by - 0.4, 4.2, 1.3);
-    ctx.fillStyle = '#c3c9d4'; ctx.fillRect(x - 1.6, by + 1.9, 3.2, 0.6); ctx.fillRect(x - 1.6, by + 3.1, 2.2, 0.6);
+    NG.strokeStyle = '#2a3f73'; NG.lineWidth = 0.9; NG.beginPath(); NG.moveTo(x - 3.2, by - 8); NG.lineTo(x - 0.7, by - 0.6); NG.moveTo(x + 3.2, by - 8); NG.lineTo(x + 0.7, by - 0.6); NG.stroke();
+    roundR(NG, x - 2.5, by - 0.8, 5, 5.8, 0.8); ncFS('#ffffff', 0.7);
+    NG.fillStyle = '#2a3f73'; NG.fillRect(x - 2.1, by - 0.4, 4.2, 1.3);
+    NG.fillStyle = '#c3c9d4'; NG.fillRect(x - 1.6, by + 1.9, 3.2, 0.6); NG.fillRect(x - 1.6, by + 3.1, 2.2, 0.6);
   }
 }
 function ncTorsoSide(c, L, x, by) {
   var col = c.color, coat = L.outfit === 'coat', base = coat ? '#f2f4f8' : col;
-  drawRoundRect(x - 6.6, by - 8, 13.2, 17, 4.5); ctx.fillStyle = base; ctx.fill();
-  ctx.save(); drawRoundRect(x - 6.6, by - 8, 13.2, 17, 4.5); ctx.clip();
-  ctx.fillStyle = coat ? '#d8dde7' : shade(base, -.17); ctx.fillRect(x + 2.6, by - 8, 4, 17);
-  ctx.fillStyle = coat ? '#e4e8ef' : shade(base, -.1); ctx.fillRect(x - 6.6, by + 6, 13.2, 3);
-  if (coat) { ctx.fillStyle = col; ctx.fillRect(x - 6.6, by - 7.5, 2.8, 10); }
-  ctx.restore();
-  drawRoundRect(x - 6.6, by - 8, 13.2, 17, 4.5); ctx.lineWidth = c.isPlayer ? 1.4 : 1; ctx.strokeStyle = c.isPlayer ? '#e9c46a' : NC_INK; ctx.stroke();
-  if (L.outfit === 'hoodie') { drawRoundRect(x + 1.2, by - 9.6, 5.6, 6, 3); ncFS(shade(col, -.22), 0.8); }
+  roundR(NG, x - 6.6, by - 8, 13.2, 17, 4.5); NG.fillStyle = base; NG.fill();
+  NG.save(); roundR(NG, x - 6.6, by - 8, 13.2, 17, 4.5); NG.clip();
+  NG.fillStyle = coat ? '#d8dde7' : shade(base, -.17); NG.fillRect(x + 2.6, by - 8, 4, 17);
+  NG.fillStyle = coat ? '#e4e8ef' : shade(base, -.1); NG.fillRect(x - 6.6, by + 6, 13.2, 3);
+  if (coat) { NG.fillStyle = col; NG.fillRect(x - 6.6, by - 7.5, 2.8, 10); }
+  NG.restore();
+  roundR(NG, x - 6.6, by - 8, 13.2, 17, 4.5); NG.lineWidth = c.isPlayer ? 1.4 : 1; NG.strokeStyle = c.isPlayer ? '#e9c46a' : NC_INK; NG.stroke();
+  if (L.outfit === 'hoodie') { roundR(NG, x + 1.2, by - 9.6, 5.6, 6, 3); ncFS(shade(col, -.22), 0.8); }
 }
 function ncStraps(L, x, by) {
-  ctx.lineCap = 'round';
+  NG.lineCap = 'round';
   [[-6, -6.5], [6, 6.5]].forEach(function (p) {
-    ctx.strokeStyle = NC_INK; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(x + p[0], by - 8); ctx.lineTo(x + p[1], by + 2); ctx.stroke();
-    ctx.strokeStyle = L.bagC; ctx.lineWidth = 1.7; ctx.beginPath(); ctx.moveTo(x + p[0], by - 8); ctx.lineTo(x + p[1], by + 2); ctx.stroke();
+    NG.strokeStyle = NC_INK; NG.lineWidth = 2.8; NG.beginPath(); NG.moveTo(x + p[0], by - 8); NG.lineTo(x + p[1], by + 2); NG.stroke();
+    NG.strokeStyle = L.bagC; NG.lineWidth = 1.7; NG.beginPath(); NG.moveTo(x + p[0], by - 8); NG.lineTo(x + p[1], by + 2); NG.stroke();
   });
 }
 
@@ -1621,144 +1644,144 @@ function ncArm(c, L, ax, ay, len, dx, noHand, far) {
   var sleeve = coat ? '#f2f4f8' : (short ? c.color : shade(c.color, -.08));
   if (far) sleeve = coat ? '#d8dde7' : shade(c.color, -.22);
   var ex = ax + dx, ey = ay + len, skin = c.skin || '#f0c9a8';
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = NC_INK; ctx.lineWidth = 5.8; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey); ctx.stroke();
-  ctx.strokeStyle = sleeve; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(ex, ey); ctx.stroke();
-  if (short) { var mx = ax + dx * .45, my = ay + len * .45; ctx.strokeStyle = far ? shade(skin, -.15) : skin; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(mx, my); ctx.lineTo(ex, ey); ctx.stroke(); }
+  NG.lineCap = 'round';
+  NG.strokeStyle = NC_INK; NG.lineWidth = 5.8; NG.beginPath(); NG.moveTo(ax, ay); NG.lineTo(ex, ey); NG.stroke();
+  NG.strokeStyle = sleeve; NG.lineWidth = 4; NG.beginPath(); NG.moveTo(ax, ay); NG.lineTo(ex, ey); NG.stroke();
+  if (short) { var mx = ax + dx * .45, my = ay + len * .45; NG.strokeStyle = far ? shade(skin, -.15) : skin; NG.lineWidth = 3.2; NG.beginPath(); NG.moveTo(mx, my); NG.lineTo(ex, ey); NG.stroke(); }
   if (!noHand) ncHand(c, ex, ey, far);
   return { x: ex, y: ey };
 }
 function ncHand(c, hx, hy, far) {
   var skin = c.skin || '#f0c9a8';
-  ctx.beginPath(); ctx.arc(hx, hy + 1.2, 2.2, 0, Math.PI * 2); ncFS(far ? shade(skin, -.15) : skin, 0.9);
+  NG.beginPath(); NG.arc(hx, hy + 1.2, 2.2, 0, Math.PI * 2); ncFS(far ? shade(skin, -.15) : skin, 0.9);
 }
 function ncProp(X, hx, hy) {
   var p = X.prop; if (!p) return;
   if (p === 'clipboard') {
-    drawRoundRect(hx - 3.2, hy - 3, 6.4, 8.4, 1); ncFS('#8a6a44', 0.9);
-    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(hx - 2.3, hy - 1.8, 4.6, 6.2);
-    ctx.fillStyle = '#9aa4b3'; ctx.fillRect(hx - 1.6, hy - 0.4, 3.2, 0.6); ctx.fillRect(hx - 1.6, hy + 1, 3.2, 0.6); ctx.fillRect(hx - 1.6, hy + 2.4, 2.2, 0.6);
-    ctx.fillStyle = '#5d6675'; ctx.fillRect(hx - 1.2, hy - 3.6, 2.4, 1.4);
+    roundR(NG, hx - 3.2, hy - 3, 6.4, 8.4, 1); ncFS('#8a6a44', 0.9);
+    NG.fillStyle = '#f4f1e8'; NG.fillRect(hx - 2.3, hy - 1.8, 4.6, 6.2);
+    NG.fillStyle = '#9aa4b3'; NG.fillRect(hx - 1.6, hy - 0.4, 3.2, 0.6); NG.fillRect(hx - 1.6, hy + 1, 3.2, 0.6); NG.fillRect(hx - 1.6, hy + 2.4, 2.2, 0.6);
+    NG.fillStyle = '#5d6675'; NG.fillRect(hx - 1.2, hy - 3.6, 2.4, 1.4);
   } else if (p === 'tablet') {
-    drawRoundRect(hx - 3.2, hy - 3, 6.4, 8.6, 1.2); ncFS('#2b3140', 0.9);
-    ctx.fillStyle = '#a9b8c6'; ctx.fillRect(hx - 2.3, hy - 2, 4.6, 6.6);
-    ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(hx - 2.3, hy - 2, 1.4, 6.6);
+    roundR(NG, hx - 3.2, hy - 3, 6.4, 8.6, 1.2); ncFS('#2b3140', 0.9);
+    NG.fillStyle = '#a9b8c6'; NG.fillRect(hx - 2.3, hy - 2, 4.6, 6.6);
+    NG.fillStyle = 'rgba(255,255,255,.45)'; NG.fillRect(hx - 2.3, hy - 2, 1.4, 6.6);
   } else if (p === 'folder') {
-    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(hx - 2.6, hy - 3.2, 5.2, 1.4);
-    drawRoundRect(hx - 3.4, hy - 2.6, 6.8, 8, 1); ncFS(X.propC, 0.9);
+    NG.fillStyle = '#f4f1e8'; NG.fillRect(hx - 2.6, hy - 3.2, 5.2, 1.4);
+    roundR(NG, hx - 3.4, hy - 2.6, 6.8, 8, 1); ncFS(X.propC, 0.9);
   } else if (p === 'book') {
-    drawRoundRect(hx - 2.9, hy - 2.6, 5.8, 7.6, 0.8); ncFS(X.propC, 0.9);
-    ctx.fillStyle = '#f4f1e8'; ctx.fillRect(hx + 1.7, hy - 2, 0.9, 6.4);
-    ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(hx - 1.8, hy - 0.4, 2.6, 0.7);
+    roundR(NG, hx - 2.9, hy - 2.6, 5.8, 7.6, 0.8); ncFS(X.propC, 0.9);
+    NG.fillStyle = '#f4f1e8'; NG.fillRect(hx + 1.7, hy - 2, 0.9, 6.4);
+    NG.fillStyle = 'rgba(255,255,255,.55)'; NG.fillRect(hx - 1.8, hy - 0.4, 2.6, 0.7);
   } else if (p === 'laptop') {
-    drawRoundRect(hx - 4, hy - 1.4, 8, 5.4, 1); ncFS('#aab2bf', 0.9);
-    ctx.fillStyle = '#7c8594'; ctx.fillRect(hx - 3.2, hy + 2.6, 6.4, 0.6);
+    roundR(NG, hx - 4, hy - 1.4, 8, 5.4, 1); ncFS('#aab2bf', 0.9);
+    NG.fillStyle = '#7c8594'; NG.fillRect(hx - 3.2, hy + 2.6, 6.4, 0.6);
   }
 }
 
 /* ---------- 머리·얼굴 ---------- */
 function ncNeck(c, x, hy) {
-  ctx.beginPath(); ctx.rect(x - 2.2, hy + 5.4, 4.4, 3.4); ncFS(shade(c.skin || '#f0c9a8', -.12), 0.8);
+  NG.beginPath(); NG.rect(x - 2.2, hy + 5.4, 4.4, 3.4); ncFS(shade(c.skin || '#f0c9a8', -.12), 0.8);
 }
 function ncHead(c, x, hy) {
   var skin = c.skin || '#f0c9a8';
   ncNeck(c, x, hy);
-  ctx.beginPath(); ctx.arc(x - 8, hy + 1.2, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
-  ctx.beginPath(); ctx.arc(x + 8, hy + 1.2, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
-  ctx.beginPath(); ctx.arc(x, hy, 8, 0, Math.PI * 2); ncFS(skin);
-  ctx.save(); ctx.beginPath(); ctx.arc(x, hy, 7.5, 0, Math.PI * 2); ctx.clip();
-  ctx.fillStyle = shade(skin, -.1); ctx.beginPath(); ctx.ellipse(x + 5.5, hy + 4, 5, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
+  NG.beginPath(); NG.arc(x - 8, hy + 1.2, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
+  NG.beginPath(); NG.arc(x + 8, hy + 1.2, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
+  NG.beginPath(); NG.arc(x, hy, 8, 0, Math.PI * 2); ncFS(skin);
+  NG.save(); NG.beginPath(); NG.arc(x, hy, 7.5, 0, Math.PI * 2); NG.clip();
+  NG.fillStyle = shade(skin, -.1); NG.beginPath(); NG.ellipse(x + 5.5, hy + 4, 5, 6, 0, 0, Math.PI * 2); NG.fill();
+  NG.restore();
 }
 function ncHairBehind(c, L, x, hy) {       /* 앞모습에서 머리 뒤로 보이는 긴 머리·묶음 */
-  if (L.hair === 'long') { drawRoundRect(x - 9.6, hy - 2, 19.2, 14.6, 5); ncFS(shade(c.hair, -.08)); }
-  if (L.hair === 'pony') { ctx.beginPath(); ctx.ellipse(x + 8.6, hy + 3.2, 2.7, 5.6, .3, 0, Math.PI * 2); ncFS(c.hair); }
+  if (L.hair === 'long') { roundR(NG, x - 9.6, hy - 2, 19.2, 14.6, 5); ncFS(shade(c.hair, -.08)); }
+  if (L.hair === 'pony') { NG.beginPath(); NG.ellipse(x + 8.6, hy + 3.2, 2.7, 5.6, .3, 0, Math.PI * 2); ncFS(c.hair); }
 }
 function ncHairFront(c, L, x, hy) {
   var h = c.hair, k = L.hair;
-  ctx.beginPath();
+  NG.beginPath();
   if (k === 'bob' || k === 'long') {
     var d = k === 'long' ? 11 : 7.5;
-    ctx.moveTo(x - 9.3, hy + d); ctx.lineTo(x - 9.3, hy - 1.5); ctx.arc(x, hy - 1.5, 9.3, Math.PI, 0); ctx.lineTo(x + 9.3, hy + d);
-    ctx.lineTo(x + 6, hy + d); ctx.lineTo(x + 6, hy - 0.8); ctx.quadraticCurveTo(x, hy - 2.6, x - 6, hy - 0.8); ctx.lineTo(x - 6, hy + d); ctx.closePath();
+    NG.moveTo(x - 9.3, hy + d); NG.lineTo(x - 9.3, hy - 1.5); NG.arc(x, hy - 1.5, 9.3, Math.PI, 0); NG.lineTo(x + 9.3, hy + d);
+    NG.lineTo(x + 6, hy + d); NG.lineTo(x + 6, hy - 0.8); NG.quadraticCurveTo(x, hy - 2.6, x - 6, hy - 0.8); NG.lineTo(x - 6, hy + d); NG.closePath();
   } else if (k === 'side') {
-    ctx.moveTo(x - 8.8, hy + 2.6); ctx.lineTo(x - 8.8, hy - 2); ctx.arc(x, hy - 2, 8.8, Math.PI, 0); ctx.lineTo(x + 8.8, hy + 1);
-    ctx.quadraticCurveTo(x + 2, hy - 1.8, x - 3, hy - 1.3); ctx.quadraticCurveTo(x - 6.2, hy - 0.3, x - 8.8, hy + 2.6); ctx.closePath();
+    NG.moveTo(x - 8.8, hy + 2.6); NG.lineTo(x - 8.8, hy - 2); NG.arc(x, hy - 2, 8.8, Math.PI, 0); NG.lineTo(x + 8.8, hy + 1);
+    NG.quadraticCurveTo(x + 2, hy - 1.8, x - 3, hy - 1.3); NG.quadraticCurveTo(x - 6.2, hy - 0.3, x - 8.8, hy + 2.6); NG.closePath();
   } else if (k === 'buzz') {
-    ctx.moveTo(x - 8.4, hy - 1.4); ctx.arc(x, hy - 1.4, 8.4, Math.PI, 0); ctx.quadraticCurveTo(x, hy - 4.4, x - 8.4, hy - 1.4); ctx.closePath();
+    NG.moveTo(x - 8.4, hy - 1.4); NG.arc(x, hy - 1.4, 8.4, Math.PI, 0); NG.quadraticCurveTo(x, hy - 4.4, x - 8.4, hy - 1.4); NG.closePath();
   } else {
-    ctx.moveTo(x - 8.8, hy + 0.8); ctx.lineTo(x - 8.8, hy - 2); ctx.arc(x, hy - 2, 8.8, Math.PI, 0); ctx.lineTo(x + 8.8, hy + 0.8);
-    ctx.lineTo(x + 6, hy - 0.6); ctx.lineTo(x + 3, hy + 0.2); ctx.lineTo(x, hy - 0.8); ctx.lineTo(x - 3, hy + 0.2); ctx.lineTo(x - 6, hy - 0.6); ctx.closePath();
+    NG.moveTo(x - 8.8, hy + 0.8); NG.lineTo(x - 8.8, hy - 2); NG.arc(x, hy - 2, 8.8, Math.PI, 0); NG.lineTo(x + 8.8, hy + 0.8);
+    NG.lineTo(x + 6, hy - 0.6); NG.lineTo(x + 3, hy + 0.2); NG.lineTo(x, hy - 0.8); NG.lineTo(x - 3, hy + 0.2); NG.lineTo(x - 6, hy - 0.6); NG.closePath();
   }
   ncFS(h);
-  if (k === 'curly') for (var i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x - 7 + i * 3.5, hy - 7.2 + Math.abs(i - 2) * .9, 3, 0, Math.PI * 2); ncFS(h, 0.8); }
-  if (k === 'bun') { ctx.beginPath(); ctx.arc(x, hy - 10, 4, 0, Math.PI * 2); ncFS(h); }
-  ctx.strokeStyle = shade(h, .3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x - 1, hy - 2.4, 5.6, Math.PI * 1.18, Math.PI * 1.46); ctx.stroke();
+  if (k === 'curly') for (var i = 0; i < 5; i++) { NG.beginPath(); NG.arc(x - 7 + i * 3.5, hy - 7.2 + Math.abs(i - 2) * .9, 3, 0, Math.PI * 2); ncFS(h, 0.8); }
+  if (k === 'bun') { NG.beginPath(); NG.arc(x, hy - 10, 4, 0, Math.PI * 2); ncFS(h); }
+  NG.strokeStyle = shade(h, .3); NG.lineWidth = 1.2; NG.beginPath(); NG.arc(x - 1, hy - 2.4, 5.6, Math.PI * 1.18, Math.PI * 1.46); NG.stroke();
 }
 function ncHairBackView(c, L, x, hy) {     /* 뒷모습: 머리카락이 머리 전체를 덮음 */
   var h = c.hair, skin = c.skin || '#f0c9a8';
-  ctx.beginPath(); ctx.arc(x - 8.3, hy + 1.6, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
-  ctx.beginPath(); ctx.arc(x + 8.3, hy + 1.6, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
-  ctx.beginPath();
-  if (L.hair === 'long') { ctx.moveTo(x - 9.2, hy + 11); ctx.lineTo(x - 9.2, hy); ctx.arc(x, hy, 9.2, Math.PI, 0); ctx.lineTo(x + 9.2, hy + 11); ctx.quadraticCurveTo(x, hy + 13, x - 9.2, hy + 11); ctx.closePath(); }
-  else if (L.hair === 'bob') { ctx.moveTo(x - 9.2, hy + 7); ctx.lineTo(x - 9.2, hy); ctx.arc(x, hy, 9.2, Math.PI, 0); ctx.lineTo(x + 9.2, hy + 7); ctx.quadraticCurveTo(x, hy + 9, x - 9.2, hy + 7); ctx.closePath(); }
-  else ctx.arc(x, hy, 8.6, 0, Math.PI * 2);
+  NG.beginPath(); NG.arc(x - 8.3, hy + 1.6, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
+  NG.beginPath(); NG.arc(x + 8.3, hy + 1.6, 1.8, 0, Math.PI * 2); ncFS(skin, 0.8);
+  NG.beginPath();
+  if (L.hair === 'long') { NG.moveTo(x - 9.2, hy + 11); NG.lineTo(x - 9.2, hy); NG.arc(x, hy, 9.2, Math.PI, 0); NG.lineTo(x + 9.2, hy + 11); NG.quadraticCurveTo(x, hy + 13, x - 9.2, hy + 11); NG.closePath(); }
+  else if (L.hair === 'bob') { NG.moveTo(x - 9.2, hy + 7); NG.lineTo(x - 9.2, hy); NG.arc(x, hy, 9.2, Math.PI, 0); NG.lineTo(x + 9.2, hy + 7); NG.quadraticCurveTo(x, hy + 9, x - 9.2, hy + 7); NG.closePath(); }
+  else NG.arc(x, hy, 8.6, 0, Math.PI * 2);
   ncFS(h);
-  if (L.hair === 'curly') for (var i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x - 7 + i * 3.5, hy - 6 + Math.abs(i - 2), 3, 0, Math.PI * 2); ncFS(h, 0.8); }
-  if (L.hair === 'pony') { ctx.beginPath(); ctx.ellipse(x, hy + 8.4, 3.1, 6.8, 0, 0, Math.PI * 2); ncFS(h); }
-  if (L.hair === 'bun') { ctx.beginPath(); ctx.arc(x, hy - 9.6, 4, 0, Math.PI * 2); ncFS(h); }
-  ctx.strokeStyle = shade(h, .3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x - 1, hy - 1, 5.8, Math.PI * 1.15, Math.PI * 1.5); ctx.stroke();
+  if (L.hair === 'curly') for (var i = 0; i < 5; i++) { NG.beginPath(); NG.arc(x - 7 + i * 3.5, hy - 6 + Math.abs(i - 2), 3, 0, Math.PI * 2); ncFS(h, 0.8); }
+  if (L.hair === 'pony') { NG.beginPath(); NG.ellipse(x, hy + 8.4, 3.1, 6.8, 0, 0, Math.PI * 2); ncFS(h); }
+  if (L.hair === 'bun') { NG.beginPath(); NG.arc(x, hy - 9.6, 4, 0, Math.PI * 2); ncFS(h); }
+  NG.strokeStyle = shade(h, .3); NG.lineWidth = 1.2; NG.beginPath(); NG.arc(x - 1, hy - 1, 5.8, Math.PI * 1.15, Math.PI * 1.5); NG.stroke();
 }
 function ncHeadSide(c, L, x, hy, now) {     /* 왼쪽을 보는 옆얼굴 */
   var h = c.hair, skin = c.skin || '#f0c9a8', k = L.hair;
   ncNeck(c, x + 0.6, hy);
-  ctx.beginPath(); ctx.arc(x, hy, 8, 0, Math.PI * 2); ncFS(skin);
-  ctx.beginPath(); ctx.arc(x - 7.7, hy + 1.8, 1.5, Math.PI * 0.45, Math.PI * 1.55); ctx.fillStyle = skin; ctx.fill(); ctx.strokeStyle = NC_INK; ctx.lineWidth = 0.9; ctx.stroke();
-  if (k === 'curly') for (var i = 0; i < 4; i++) { var aa = Math.PI * (1.2 + i * 0.28); ctx.beginPath(); ctx.arc(x + Math.cos(aa) * 7.6, hy + Math.sin(aa) * 7.6, 2.9, 0, Math.PI * 2); ncFS(h, 0.8); }
-  ctx.beginPath();
+  NG.beginPath(); NG.arc(x, hy, 8, 0, Math.PI * 2); ncFS(skin);
+  NG.beginPath(); NG.arc(x - 7.7, hy + 1.8, 1.5, Math.PI * 0.45, Math.PI * 1.55); NG.fillStyle = skin; NG.fill(); NG.strokeStyle = NC_INK; NG.lineWidth = 0.9; NG.stroke();
+  if (k === 'curly') for (var i = 0; i < 4; i++) { var aa = Math.PI * (1.2 + i * 0.28); NG.beginPath(); NG.arc(x + Math.cos(aa) * 7.6, hy + Math.sin(aa) * 7.6, 2.9, 0, Math.PI * 2); ncFS(h, 0.8); }
+  NG.beginPath();
   var bottom = k === 'long' ? 11 : (k === 'bob' ? 7.2 : 0);
-  if (k === 'buzz') { ctx.moveTo(x - 6.2, hy - 3.2); ctx.arc(x, hy, 8.4, Math.PI * 1.15, Math.PI * 2.3, false); ctx.lineTo(x + 2.6, hy + 2); ctx.quadraticCurveTo(x, hy - 3.6, x - 6.2, hy - 3.2); }
+  if (k === 'buzz') { NG.moveTo(x - 6.2, hy - 3.2); NG.arc(x, hy, 8.4, Math.PI * 1.15, Math.PI * 2.3, false); NG.lineTo(x + 2.6, hy + 2); NG.quadraticCurveTo(x, hy - 3.6, x - 6.2, hy - 3.2); }
   else if (bottom) {
-    ctx.moveTo(x - 6.8, hy - 2.6); ctx.arc(x, hy, 8.8, Math.PI * 1.12, Math.PI * 2, false);
-    ctx.lineTo(x + 8.8, hy + bottom); ctx.lineTo(x + 1.6, hy + bottom); ctx.lineTo(x + 1.2, hy + 1); ctx.quadraticCurveTo(x - 2, hy - 2.4, x - 6.8, hy - 2.6);
+    NG.moveTo(x - 6.8, hy - 2.6); NG.arc(x, hy, 8.8, Math.PI * 1.12, Math.PI * 2, false);
+    NG.lineTo(x + 8.8, hy + bottom); NG.lineTo(x + 1.6, hy + bottom); NG.lineTo(x + 1.2, hy + 1); NG.quadraticCurveTo(x - 2, hy - 2.4, x - 6.8, hy - 2.6);
   } else {
-    ctx.moveTo(x - 6.8, hy - 2.6); ctx.arc(x, hy, 8.7, Math.PI * 1.12, Math.PI * 2.42, false);
-    ctx.lineTo(x + 2.2, hy + 3.4); ctx.lineTo(x + 1.2, hy - 0.4); ctx.quadraticCurveTo(x - 2, hy - 2.6, x - 6.8, hy - 2.6);
+    NG.moveTo(x - 6.8, hy - 2.6); NG.arc(x, hy, 8.7, Math.PI * 1.12, Math.PI * 2.42, false);
+    NG.lineTo(x + 2.2, hy + 3.4); NG.lineTo(x + 1.2, hy - 0.4); NG.quadraticCurveTo(x - 2, hy - 2.6, x - 6.8, hy - 2.6);
   }
-  ctx.closePath(); ncFS(h);
-  if (k === 'bun') { ctx.beginPath(); ctx.arc(x + 2.4, hy - 9.4, 3.8, 0, Math.PI * 2); ncFS(h); }
-  if (!bottom) { ctx.beginPath(); ctx.arc(x + 2.6, hy + 1.8, 1.7, 0, Math.PI * 2); ncFS(skin, 0.8); }
-  ctx.strokeStyle = shade(h, .3); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x + 1, hy - 1.5, 5.8, Math.PI * 1.3, Math.PI * 1.62); ctx.stroke();
+  NG.closePath(); ncFS(h);
+  if (k === 'bun') { NG.beginPath(); NG.arc(x + 2.4, hy - 9.4, 3.8, 0, Math.PI * 2); ncFS(h); }
+  if (!bottom) { NG.beginPath(); NG.arc(x + 2.6, hy + 1.8, 1.7, 0, Math.PI * 2); ncFS(skin, 0.8); }
+  NG.strokeStyle = shade(h, .3); NG.lineWidth = 1.2; NG.beginPath(); NG.arc(x + 1, hy - 1.5, 5.8, Math.PI * 1.3, Math.PI * 1.62); NG.stroke();
   /* 눈·입 */
   var t = now / 1000, mood = ncMood(c), blink = ((t + L.ph) % 4) < 0.12, ex = x - 4.4, oy = mood === 'think' ? -0.9 : 0;
-  ctx.fillStyle = '#1e222b';
-  if (blink) ctx.fillRect(ex - 1.1, hy + 0.6, 2.3, 0.9);
-  else { drawRoundRect(ex - 1.1, hy - 0.7 + oy, 2.2, 2.8, 1); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(ex - 0.8, hy - 0.4 + oy, 0.8, 0.8); }
-  ctx.fillStyle = 'rgba(232,120,120,.32)'; ctx.beginPath(); ctx.ellipse(x - 3.4, hy + 3.4, 1.5, 0.9, 0, 0, Math.PI * 2); ctx.fill();
-  if (mood === 'talk') { var o = 0.5 + Math.abs(Math.sin(t * 9 + L.ph)) * 1.1; ctx.fillStyle = '#7a3a36'; ctx.beginPath(); ctx.ellipse(x - 5.6, hy + 4.2, 1.2, o, 0, 0, Math.PI * 2); ctx.fill(); }
-  else { ctx.strokeStyle = '#9a4c44'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x - 6.6, hy + 4); ctx.quadraticCurveTo(x - 5.6, hy + 4.8, x - 4.6, hy + 4.1); ctx.stroke(); }
-  if (L.glasses) { ctx.strokeStyle = '#2a2f3a'; ctx.lineWidth = 0.9; drawRoundRect(ex - 2.2, hy - 1.6, 4.4, 3.6, 1); ctx.stroke(); ctx.beginPath(); ctx.moveTo(ex + 2.2, hy); ctx.lineTo(x + 2, hy - 0.4); ctx.stroke(); }
+  NG.fillStyle = '#1e222b';
+  if (blink) NG.fillRect(ex - 1.1, hy + 0.6, 2.3, 0.9);
+  else { roundR(NG, ex - 1.1, hy - 0.7 + oy, 2.2, 2.8, 1); NG.fill(); NG.fillStyle = '#fff'; NG.fillRect(ex - 0.8, hy - 0.4 + oy, 0.8, 0.8); }
+  NG.fillStyle = 'rgba(232,120,120,.32)'; NG.beginPath(); NG.ellipse(x - 3.4, hy + 3.4, 1.5, 0.9, 0, 0, Math.PI * 2); NG.fill();
+  if (mood === 'talk') { var o = 0.5 + Math.abs(Math.sin(t * 9 + L.ph)) * 1.1; NG.fillStyle = '#7a3a36'; NG.beginPath(); NG.ellipse(x - 5.6, hy + 4.2, 1.2, o, 0, 0, Math.PI * 2); NG.fill(); }
+  else { NG.strokeStyle = '#9a4c44'; NG.lineWidth = 0.9; NG.beginPath(); NG.moveTo(x - 6.6, hy + 4); NG.quadraticCurveTo(x - 5.6, hy + 4.8, x - 4.6, hy + 4.1); NG.stroke(); }
+  if (L.glasses) { NG.strokeStyle = '#2a2f3a'; NG.lineWidth = 0.9; roundR(NG, ex - 2.2, hy - 1.6, 4.4, 3.6, 1); NG.stroke(); NG.beginPath(); NG.moveTo(ex + 2.2, hy); NG.lineTo(x + 2, hy - 0.4); NG.stroke(); }
 }
 function ncFace(c, L, x, hy, now) {
   var t = now / 1000, mood = ncMood(c);
   var look = (!c.moving && mood === 'idle' && Math.sin(t * 0.7 + L.ph) > 0.85) ? (Math.sin(t * 0.3 + L.ph) > 0 ? 1 : -1) : 0;
   var blink = ((t + L.ph) % 4) < 0.12, ox = look * 1.1, oy = mood === 'think' ? -0.9 : 0;
-  ctx.fillStyle = '#1e222b';
-  if (blink) { ctx.fillRect(x - 4 + ox, hy + 0.8, 2.4, 0.9); ctx.fillRect(x + 1.6 + ox, hy + 0.8, 2.4, 0.9); }
+  NG.fillStyle = '#1e222b';
+  if (blink) { NG.fillRect(x - 4 + ox, hy + 0.8, 2.4, 0.9); NG.fillRect(x + 1.6 + ox, hy + 0.8, 2.4, 0.9); }
   else {
-    drawRoundRect(x - 3.9 + ox, hy - 0.6 + oy, 2.3, 2.9, 1); ctx.fill(); drawRoundRect(x + 1.6 + ox, hy - 0.6 + oy, 2.3, 2.9, 1); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(x - 3.5 + ox, hy - 0.3 + oy, 0.85, 0.85); ctx.fillRect(x + 2 + ox, hy - 0.3 + oy, 0.85, 0.85);
+    roundR(NG, x - 3.9 + ox, hy - 0.6 + oy, 2.3, 2.9, 1); NG.fill(); roundR(NG, x + 1.6 + ox, hy - 0.6 + oy, 2.3, 2.9, 1); NG.fill();
+    NG.fillStyle = '#ffffff'; NG.fillRect(x - 3.5 + ox, hy - 0.3 + oy, 0.85, 0.85); NG.fillRect(x + 2 + ox, hy - 0.3 + oy, 0.85, 0.85);
   }
-  ctx.fillStyle = 'rgba(232,120,120,.32)';
-  ctx.beginPath(); ctx.ellipse(x - 5, hy + 3.2, 1.6, 0.9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(x + 5, hy + 3.2, 1.6, 0.9, 0, 0, Math.PI * 2); ctx.fill();
-  if (mood === 'talk') { var o = 0.6 + Math.abs(Math.sin(t * 9 + L.ph)) * 1.2; ctx.fillStyle = '#7a3a36'; ctx.beginPath(); ctx.ellipse(x + ox * .4, hy + 4.1, 1.6, o, 0, 0, Math.PI * 2); ctx.fill(); }
-  else if (mood === 'think') { ctx.strokeStyle = '#8a4a44'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x - 1.3, hy + 4.1); ctx.lineTo(x + 1.4, hy + 3.7); ctx.stroke(); }
-  else { ctx.strokeStyle = '#9a4c44'; ctx.lineWidth = 0.95; ctx.beginPath(); ctx.arc(x + ox * .5, hy + 3.1, 1.7, .25, Math.PI - .25); ctx.stroke(); }
+  NG.fillStyle = 'rgba(232,120,120,.32)';
+  NG.beginPath(); NG.ellipse(x - 5, hy + 3.2, 1.6, 0.9, 0, 0, Math.PI * 2); NG.fill();
+  NG.beginPath(); NG.ellipse(x + 5, hy + 3.2, 1.6, 0.9, 0, 0, Math.PI * 2); NG.fill();
+  if (mood === 'talk') { var o = 0.6 + Math.abs(Math.sin(t * 9 + L.ph)) * 1.2; NG.fillStyle = '#7a3a36'; NG.beginPath(); NG.ellipse(x + ox * .4, hy + 4.1, 1.6, o, 0, 0, Math.PI * 2); NG.fill(); }
+  else if (mood === 'think') { NG.strokeStyle = '#8a4a44'; NG.lineWidth = 0.9; NG.beginPath(); NG.moveTo(x - 1.3, hy + 4.1); NG.lineTo(x + 1.4, hy + 3.7); NG.stroke(); }
+  else { NG.strokeStyle = '#9a4c44'; NG.lineWidth = 0.95; NG.beginPath(); NG.arc(x + ox * .5, hy + 3.1, 1.7, .25, Math.PI - .25); NG.stroke(); }
   if (L.glasses) {
-    ctx.strokeStyle = '#2a2f3a'; ctx.lineWidth = 0.9;
-    drawRoundRect(x - 5.3 + ox, hy - 1.7, 4.3, 3.9, 1.2); ctx.stroke(); drawRoundRect(x + 1 + ox, hy - 1.7, 4.3, 3.9, 1.2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x - 1 + ox, hy); ctx.lineTo(x + 1 + ox, hy); ctx.stroke();
+    NG.strokeStyle = '#2a2f3a'; NG.lineWidth = 0.9;
+    roundR(NG, x - 5.3 + ox, hy - 1.7, 4.3, 3.9, 1.2); NG.stroke(); roundR(NG, x + 1 + ox, hy - 1.7, 4.3, 3.9, 1.2); NG.stroke();
+    NG.beginPath(); NG.moveTo(x - 1 + ox, hy); NG.lineTo(x + 1 + ox, hy); NG.stroke();
   }
 }
 
