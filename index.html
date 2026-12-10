@@ -76,7 +76,7 @@
   .overlay{position:absolute;inset:0;z-index:30;background:radial-gradient(1200px 800px at 50% 0%,rgba(18,48,99,.5),rgba(4,9,26,.86));
     backdrop-filter:blur(5px);display:none;align-items:center;justify-content:center;padding:20px}
   .overlay.show{display:flex}
-  .modal{width:min(560px,94vw);max-height:92vh;overflow:auto;background:linear-gradient(180deg,#0e2350,#081a3d);
+  .modal{width:min(560px,94vw);max-height:92vh;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#0e2350,#081a3d);
     border:1px solid var(--gold-line);border-radius:20px;box-shadow:0 30px 80px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.06)}
   .modal::-webkit-scrollbar{width:9px}.modal::-webkit-scrollbar-thumb{background:rgba(212,175,82,.3);border-radius:9px}
   .modal .head{padding:17px 22px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:13px}
@@ -276,7 +276,7 @@
   @media (max-width:560px){
     .overlay{align-items:flex-end !important}
     .modal{width:100vw !important;max-width:100vw !important;border-radius:22px 22px 0 0 !important;
-      max-height:87vh;animation:sheetUp .3s cubic-bezier(.2,.85,.25,1)}
+      max-height:87vh;max-height:87dvh;animation:sheetUp .3s cubic-bezier(.2,.85,.25,1)}
     .modal:before{content:'';display:block;width:44px;height:5px;border-radius:999px;background:rgba(255,255,255,.24);margin:9px auto 0}
     .modal .head{position:sticky;top:0;z-index:3;background:linear-gradient(180deg,#0e2350,#0c1f47)}
     .modal .foot{position:sticky;bottom:0;z-index:3;background:linear-gradient(0deg,#081a3d 70%,rgba(8,26,61,.9));
@@ -1498,7 +1498,7 @@ function drawFigure(c, x, y) {
 }
 
 /* ---------- 작게 보일 때(전체보기·줌 0.8배 미만) ---------- */
-function ncSmall() { return (typeof state !== 'undefined' && state.overview) || (window.camZoom || 1) < 0.8; }
+function ncSmall() { return (typeof state !== 'undefined' && state.overview) || (window.camZoom || 1) < 0.6; }
 function ncLite(c, L, x, by, hy, sw) {
   var coat = L.outfit === 'coat', s = sw * 2.4;
   NG.fillStyle = L.pants; NG.fillRect(x - 5.8, by + 3.5, 4.6, 10 + s); NG.fillRect(x + 1.2, by + 3.5, 4.6, 10 - s);
@@ -3745,8 +3745,8 @@ function loop(now){
   }
   var _po=window.panOffset||(window.panOffset={x:0,y:0});
   if(player.moving){ _po.x*=0.86; _po.y*=0.86; if(Math.abs(_po.x)<0.5)_po.x=0; if(Math.abs(_po.y)<0.5)_po.y=0; }
-  const tcx = clamp(focus.x - VW/2, 0, Math.max(0,WORLD.w-VW)) + _po.x;
-  const tcy = clamp(focus.y - VH/2, 0, Math.max(0,WORLD.h-VH)) + _po.y;
+  const tcx = camEdge(focus.x, VW, WORLD.w) + _po.x;
+  const tcy = camEdge(focus.y, VH, WORLD.h) + _po.y;
   var _lp = ((_po.x||_po.y)?12:6);
   cam.x += (tcx-cam.x)*Math.min(1, dt*_lp);
   cam.y += (tcy-cam.y)*Math.min(1, dt*_lp);
@@ -4384,7 +4384,7 @@ try{ document.getElementById('mapBtn').onclick=function(){ state.overview=!state
 /* ===== 모바일/데스크톱: 핀치·휠 확대축소 + 드래그로 배경이동 + 탭 이동/상호작용 ===== */
 (function(){
   var cv=document.getElementById('cv'); if(!cv) return;
-  window.camZoom=window.camZoom||1; window.panOffset=window.panOffset||{x:0,y:0};
+  window.camZoom=window.camZoom||camStartZoom(); window.panOffset=window.panOffset||{x:0,y:0};
   function clampZ(z){ return Math.max(0.55, Math.min(2.4, z)); }
   function clampP(v){ return Math.max(-1400, Math.min(1400, v)); }
   window.recenterCam=function(){ window.panOffset.x=0; window.panOffset.y=0; };
@@ -4550,12 +4550,17 @@ function drawGuide(){
   ctx.strokeStyle='rgba(90,66,16,.85)'; ctx.lineWidth=1; ctx.stroke();
   ctx.restore();
 }
+/* 휴대폰(짧은 변 600px 미만)은 캠퍼스를 넓게 보도록 줄여서 시작 (2026-12-10): 0.7배, 단 세로 화면은 캠퍼스 높이(1120)가 화면을 채우는 배율까지만 — 더 줄이면 아래위가 빔 */
+function isPhoneView(){ return Math.min(window.innerWidth||9999, window.innerHeight||9999) < 600; }
+function camStartZoom(){ if(!isPhoneView()) return 1; var H=(typeof WORLD!=='undefined'&&WORLD.h)||1120; var fit=(window.innerHeight||800)/H; return Math.round(Math.max(0.7, Math.min(1, fit))*100)/100; }
+/* 카메라 가장자리: 확대 배율만큼 실제로 보이는 폭으로 막음 — 축소해도 캠퍼스 밖 빈 곳이 보이지 않게 (1배일 때는 예전과 같음) */
+function camEdge(f, V, W){ var h=V/(2*(window.camZoom||1)); var c=(W<=2*h)? W/2 : Math.max(h, Math.min(W-h, f)); return c - V/2; }
 var SAVE_KEY='aupt_save_v1';
 function saveProg(){ try{ localStorage.setItem(SAVE_KEY, JSON.stringify({
   score:state.score, correct:state.correct, coinCount:state.coinCount,
   visited:Array.from(state.visited), talked: state.talkedNpcs?Array.from(state.talkedNpcs):[],
   ach: state.ach?Array.from(state.ach):[], qDone: Array.from(state.qDone),
-  zoom: window.camZoom||1, muted: !!window.muted })); }catch(e){} }
+  zoom: window.camZoom||1, zoomV: 2, muted: !!window.muted })); }catch(e){} }
 function loadProg(){ var raw; try{ raw=localStorage.getItem(SAVE_KEY); }catch(e){ return; } if(!raw) return;
   var d; try{ d=JSON.parse(raw); }catch(e){ return; } if(!d) return;
   if(typeof d.score==='number') state.score=d.score;
@@ -4565,7 +4570,7 @@ function loadProg(){ var raw; try{ raw=localStorage.getItem(SAVE_KEY); }catch(e)
   if(Array.isArray(d.talked)&&state.talkedNpcs) d.talked.forEach(function(v){ state.talkedNpcs.add(v); });
   if(Array.isArray(d.ach)&&state.ach) d.ach.forEach(function(v){ state.ach.add(v); });
   if(Array.isArray(d.qDone)) d.qDone.forEach(function(v){ state.qDone.add(v); });
-  if(typeof d.zoom==='number') window.camZoom=Math.max(0.55,Math.min(2.4,d.zoom));
+  if(typeof d.zoom==='number') window.camZoom=(d.zoomV!==2 && d.zoom===1) ? camStartZoom() : Math.max(0.55,Math.min(2.4,d.zoom));   /* 옛 저장(1배 그대로)은 새 시작 배율로 */
   if(typeof d.muted==='boolean'){ window.muted=d.muted; try{ syncSndBtn(); }catch(e){} }
   try{ updateHUD(); }catch(e){} try{ if(typeof updateFunHUD==='function') updateFunHUD(); }catch(e){}
   try{ if(state.visited.size>0) toast('이어하기 — 저장된 진행을 불러왔어요'); }catch(e){}
