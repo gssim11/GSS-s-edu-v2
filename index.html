@@ -181,6 +181,16 @@
     border-radius:14px;padding:11px 14px;margin:0;color:#e3eafa;font-size:14px;font-family:var(--san);text-align:left;transition:background .15s}
   .plist .joblink,.plist .prow{border:none;border-radius:0;background:transparent;border-top:1px solid rgba(212,175,82,.13)}
   .plist > :first-child{border-top:none}
+  .jlrow{display:flex;align-items:stretch;border-top:1px solid rgba(212,175,82,.13)}
+  .plist .jlrow .joblink{border-top:none;flex:1;min-width:0}
+  .jl-pdf{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0 13px;min-width:64px;text-decoration:none;color:var(--gold);font-size:12.5px;font-weight:700;border-left:1px solid rgba(212,175,82,.13)}
+  .jl-pdf small{font-size:10.5px;font-weight:400;color:var(--muted)}
+  .jl-pdf:hover,.jl-pdf:focus-visible{background:rgba(27,61,122,.5);color:var(--gold-hi);outline:none}
+  .pdfgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin:6px 0 4px}
+  .pdfchip{display:block;text-decoration:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(6,16,38,.55);color:#e3eafa;font-size:12.5px;line-height:1.4}
+  .pdfchip b{color:var(--gold);font-weight:700;margin-right:4px}
+  .pdfchip small{display:block;color:var(--muted);font-size:10.5px}
+  .pdfchip:hover,.pdfchip:focus-visible{background:rgba(27,61,122,.5);outline:none}
   .joblink:hover,.joblink:focus-visible{background:rgba(27,61,122,.5);color:#fff;outline:none}
   .jl-ic{font-style:normal;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;
     background:rgba(11,34,78,.85);border:1px solid var(--line);flex:0 0 auto}
@@ -1966,8 +1976,8 @@ function neuroanatLinksHTML(){
 /* 심화호흡물리치료관 전용 학습자료 */
 const CARDIO_LINKS=[
  {t:'🌬️ 심장호흡물리치료학 — 종합 인포그래픽 가이드 (기초·평가·질환관리·재활·AI 임상지원)', u:'https://cardio-pulmonary-pt-2.vercel.app/', hl:true},
- {t:'🫁 호흡재활 요약 — 원리·평가·최신 중재 전략', u:'https://pulmonary-pt-summary.vercel.app/', hl:false},
- {t:'🧽 체위배담법 & 보조기침법 — 구역별 자세 인포그래픽', u:'https://gssim11.github.io/Postural-Drainage/', hl:false},
+ {t:'🫁 호흡재활 요약 — 원리·평가·최신 중재 전략', u:'https://pulmonary-pt-summary.vercel.app/', hl:false, pdf:['pulmonary-rehab.pdf','호흡재활 요약','0.5MB']},
+ {t:'🧽 체위배담법 & 보조기침법 — 구역별 자세 인포그래픽', u:'https://gssim11.github.io/Postural-Drainage/', hl:false, pdf:['postural-drainage.pdf','체위배담법·보조기침법','1.1MB']},
  {t:'📄 2025 AHA/ACC 고혈압 지침 발표 (ACC)', u:'https://www.acc.org/About-ACC/Press-Releases/2025/08/13/20/03/New-high-blood-pressure-guideline-emphasizes-prevention-early-treatment-to-reduce-cvd-risk'},
  {t:'📄 GOLD 2027 주요 변경 요약 (GOLD)', u:'https://goldcopd.org/wp-content/uploads/2026/11/KEY-CHANGES-GOLD-2027-13Nov2026.pdf'},
  {t:'📄 기관지확장제 반응 2005·2021 기준 비교 (PMC)', u:'https://pmc.ncbi.nlm.nih.gov/articles/PMC11363384/'},
@@ -2198,6 +2208,10 @@ function openUnitHall(subj){
     +'<div class="cu-prog" role="progressbar" aria-valuemin="0" aria-valuemax="'+N+'" aria-valuenow="'+done.length+'"><span style="width:'+Math.round(done.length/N*100)+'%"></span></div>'
     +'<div class="psec-d" style="margin:5px 0 2px">단원 확인 '+done.length+' / '+N+'</div>';
   S.groups.forEach(function(g){ h+=pSec(g.t,g.d)+tiles(g.parts); });
+  if(S.pdf){ h+=pSec('📄 PDF 내려받기','인쇄·저장용입니다. 내용은 이 화면이 최신판입니다.')
+    +'<div class="plist"><div class="jlrow">'+pdfA(S.pdf[0], SUBJ_NAME[subj]+' 단원 요약', 'joblink', jlInner('📄 '+SUBJ_NAME[subj]+' 단원 요약 — '+N+S.lab+' 핵심 정리·시험 포인트 · '+S.pdf[1], '↓'))+'</div></div>';
+    if(S.pdfCh) h+='<div class="psec-d" style="margin-top:8px">'+S.pdfCh.d+'</div><div class="pdfgrid">'+S.units.map(function(u){ var c=(u.n<10?'0':'')+u.n; return pdfA(S.pdfCh.f.replace('NN',c), S.pdfCh.name.replace('NN',c)+' '+u.t, 'pdfchip', '<b>'+u.n+S.lab+'</b>'+cuEsc(u.t)+'<small>'+S.pdfCh.sz[u.n-1]+'</small>'); }).join('')+'</div>';
+  }
   if(S.links && S.links.length) h+=pSec(S.linksTitle||'학습자료',S.linksDesc||'')+linkList(S.links);
   h+=pSec('학과 자료')+linkList([{t:'📘 학과 교육과정 — 학년별 로드맵',u:'https://physi.ansan.ac.kr/physi/roadmap'}]);
   if(S.ref) h+='<div class="psec-d" style="margin-top:10px">'+cuEsc(S.ref)+'</div>';
@@ -2604,6 +2618,8 @@ usRegister('neuroanat',{units:NA_UNITS, quiz:NA_QUIZ, key:'aupt_na_done', lab:'�
           {t:'척수와 말초 (8~11장)',d:'척수 · 뇌신경 · 척수신경 · 자율신경계',parts:['척수·말초']},
           {t:'통합 (12~13장)',d:'수막·뇌실·혈액공급 · 종합과 임상통합',parts:['통합']}],
   notice:[{t:'📝 신경해부학(1학년): 학과 온라인 캠퍼스 활용 설문', u:'https://forms.gle/3hHMZz5Jur7ey6qW9', hl:true}],
+  pdf:['summary-neuroanat.pdf','5쪽'],
+  pdfCh:{f:'neuroanat-chNN.pdf', name:'신경해부학 ChNN', d:'챕터별 핵심요약 웹판(Ch01~13)의 PDF — 장마다 21~37쪽', sz:['2.8MB','2.7MB','3.0MB','2.6MB','2.3MB','2.2MB','2.4MB','2.2MB','2.3MB','2.1MB','2.0MB','2.0MB','2.1MB']},
   links:NEUROANAT_LINKS, linksTitle:'신경해부학 학습자료', linksDesc:'심경섭 교수 제작 · 강의록 챕터별 핵심요약·확인문제',
   ref:'2026-2 신경해부학 강의록(심경섭)의 장 구성을 따라 핵심을 요약했습니다.',
   src:function(u){ return '참고: 2026-2 신경해부학 강의록 '+u.n+'장(심경섭) · 「신경과학의 이해 신경해부생리학」 3판'; }});
@@ -2613,6 +2629,7 @@ usRegister('neuro',{units:NPT_UNITS, quiz:NPT_QUIZ, key:'aupt_npt_done', lab:'�
           {t:'중추신경계 질환 (4~7강)',d:'파킨슨병 · 실조 · 뇌성마비와 소아 · 외상성 뇌손상',parts:['중추 질환']},
           {t:'척수손상 (8~9강)',d:'분류 · 합병증과 기능',parts:['척수']},
           {t:'운동신경·말초 (10~12강)',d:'운동신경세포질환 · 탈수초·유전성 질환 · 말초신경 손상',parts:['운동신경·말초']}],
+  pdf:['summary-neuro.pdf','5쪽'],
   links:NEURO_LINKS, linksTitle:'신경계물리치료 학습자료', linksDesc:'심경섭 교수 제작 · 중요도 순으로 위에서부터 보세요',
   ref:'신경계물리치료학 및 운동 가이드(심경섭)의 질환별 내용을 바탕으로 핵심을 요약했습니다.',
   src:function(u){ return '참고: 신경계물리치료학 및 운동 가이드(심경섭) · '+u.t; }});
@@ -2622,6 +2639,7 @@ usRegister('cardio',{units:CARDIO_UNITS, quiz:CARDIO_QUIZ, key:'aupt_cardio_done
   lead:'장을 골라 핵심 정리를 보고, 장마다 확인 퀴즈로 점검하세요. 13장을 모두 확인하면 강의관이 이수 처리됩니다.',
   groups:[{t:'심장 (1~5장)',d:'임상 결정 · 심장재활 · 심혈관 구조와 평가 · 심장질환',parts:['심장']},
           {t:'호흡 (6~13장)',d:'호흡재활 · 구조 · 평가 · 질환 · 호흡운동 · 기도청결 · 노인 · 사례',parts:['호흡','종합']}],
+  pdf:['summary-cardio.pdf','7쪽'],
   links:CARDIO_LINKS, linksTitle:'교수님 제작 학습자료', linksDesc:'심경섭 교수 · 13주차 요약 정리 연계',
   src:function(u){ return '출처: 2026-2 심화호흡물리치료 '+u.n+'장 강의자료(심경섭) · 「심장호흡물리치료」 2판 · 현행 지침 대조'; }});
 function openCardioHall(){ openUnitHall('cardio'); }
@@ -4211,7 +4229,8 @@ function jlInner(label, go){
   return '<i class="jl-ic" aria-hidden="true">'+ic+'</i><span class="jl-tx"><b>'+t+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</span><span class="jl-go" aria-hidden="true">'+(go||'↗')+'</span>';
 }
 function jobLink(label,url,hl){ return '<a class="joblink'+(hl?' hl':'')+'" href="'+url+'" target="_blank" rel="noopener">'+jlInner(label)+'</a>'; }
-function linkList(items){ return '<div class="plist">'+items.map(function(L){ return L.u ? jobLink(L.t,L.u,L.hl) : '<div class="prow off">'+L.t+' · 준비 중</div>'; }).join('')+'</div>'; }
+function pdfA(f, name, cls, inner){ return '<a class="'+cls+'" href="pdf/'+f+'" download="'+name+'.pdf" aria-label="'+name+' PDF 내려받기">'+inner+'</a>'; }
+function linkList(items){ return '<div class="plist">'+items.map(function(L){ if(!L.u) return '<div class="prow off">'+L.t+' · 준비 중</div>'; var a=jobLink(L.t,L.u,L.hl); return L.pdf ? '<div class="jlrow">'+a+pdfA(L.pdf[0], L.pdf[1], 'jl-pdf', 'PDF<small>'+L.pdf[2]+'</small>')+'</div>' : a; }).join('')+'</div>'; }
 function rowList(rows){ return '<div class="plist">'+rows.map(function(r){ return '<div class="prow">'+(r.c?'<i class="dot" style="background:'+r.c+'"></i>':'')+'<div><b>'+r.t+'</b>'+(r.d?'<br>'+r.d:'')+'</div></div>'; }).join('')+'</div>'; }
 function pLead(html){ return '<div class="plead">'+html+'</div>'; }
 function pSec(title, desc){ return '<div class="psec"><div class="psec-t">'+title+'</div>'+(desc?'<div class="psec-d">'+desc+'</div>':'')+'</div>'; }
